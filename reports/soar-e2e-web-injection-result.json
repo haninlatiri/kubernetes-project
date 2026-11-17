@@ -1,0 +1,16 @@
+{
+  "id": "04c12166-4635-4e6e-8701-b0e0326105bc",
+  "uid": "6e64d9e0-e597-4fba-a1f3-271b38644307",
+  "pod": "dvwa-7fb5f88cd8-8fjvk",
+  "stage": "complete",
+  "error": null,
+  "newPod": "dvwa-7fb5f88cd8-gqd7z",
+  "newPodUid": "acb69cae-b372-443e-92a0-9f6825978932",
+  "archiveSha256": "69adb188699685f468a8495ddfe460eccaf5fd6f2131ad440a568102a2d674e0",
+  "archivePath": "/data/04c12166-4635-4e6e-8701-b0e0326105bc.tar.gz",
+  "environment": "dev",
+  "createdAt": "2026-11-17T15:18:12.561869+00:00",
+  "updatedAt": "2026-11-17T15:18:34.066941+00:00",
+  "testStartedAt": "2026-11-17T15:18:07.581037+00:00",
+  "scenario": "web-injection"
+}

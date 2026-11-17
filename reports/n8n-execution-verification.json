@@ -1,0 +1,99 @@
+{
+  "workflow": {
+    "name": "Kubernetes - Reponse aux incidents",
+    "active": 1,
+    "nodes": 29
+  },
+  "executions": [
+    {
+      "id": 280,
+      "status": "success",
+      "mode": "webhook",
+      "startedAt": "2026-11-17 15:18:12.197",
+      "stoppedAt": "2026-11-17 15:18:34.129",
+      "executedNodes": [
+        "Recevoir alerte Falco",
+        "Valider alerte",
+        "Alerte acceptee ?",
+        "Lire pod Kubernetes",
+        "Identite et UID verifies ?",
+        "Politique dev ou prod",
+        "Politique valide ?",
+        "Approbation production requise ?",
+        "Isoler pod par label",
+        "Isoler pod par label - OK ?",
+        "Verifier quarantaine",
+        "Verifier quarantaine - OK ?",
+        "Collecter preuves sur volume dedie",
+        "Collecter preuves sur volume dedie - OK ?",
+        "Verifier empreintes et archiver",
+        "Verifier empreintes et archiver - OK ?",
+        "Remplacer pod - precondition UID",
+        "Remplacer pod - precondition UID - OK ?",
+        "Verifier nouveau pod et service",
+        "Verifier nouveau pod et service - OK ?",
+        "Bilan incident termine"
+      ],
+      "completedResponse": true,
+      "error": null
+    },
+    {
+      "id": 202,
+      "status": "success",
+      "mode": "webhook",
+      "startedAt": "2026-11-17 15:13:53.032",
+      "stoppedAt": "2026-11-17 15:14:21.077",
+      "executedNodes": [
+        "Recevoir alerte Falco",
+        "Valider alerte",
+        "Alerte acceptee ?",
+        "Lire pod Kubernetes",
+        "Identite et UID verifies ?",
+        "Politique dev ou prod",
+        "Politique valide ?",
+        "Approbation production requise ?",
+        "Isoler pod par label",
+        "Isoler pod par label - OK ?",
+        "Verifier quarantaine",
+        "Verifier quarantaine - OK ?",
+        "Collecter preuves sur volume dedie",
+        "Collecter preuves sur volume dedie - OK ?",
+        "Verifier empreintes et archiver",
+        "Verifier empreintes et archiver - OK ?",
+        "Remplacer pod - precondition UID",
+        "Remplacer pod - precondition UID - OK ?",
+        "Verifier nouveau pod et service",
+        "Verifier nouveau pod et service - OK ?",
+        "Bilan incident termine"
+      ],
+      "completedResponse": true,
+      "error": null
+    },
+    {
+      "id": 119,
+      "status": "error",
+      "mode": "webhook",
+      "startedAt": "2026-11-17 15:10:13.996",
+      "stoppedAt": "2026-11-17 15:10:17.904",
+      "executedNodes": [
+        "Recevoir alerte Falco",
+        "Valider alerte",
+        "Alerte acceptee ?",
+        "Lire pod Kubernetes",
+        "Identite et UID verifies ?",
+        "Politique dev ou prod",
+        "Politique valide ?",
+        "Approbation production requise ?",
+        "Isoler pod par label",
+        "Isoler pod par label - OK ?",
+        "Verifier quarantaine",
+        "Verifier quarantaine - OK ?",
+        "Enregistrer echec - conserver preuves",
+        "Intervention requise"
+      ],
+      "completedResponse": false,
+      "error": "The service refused the connection - perhaps it is offline"
+    }
+  ],
+  "scannedExecutions": 330
+}

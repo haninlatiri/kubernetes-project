@@ -1,0 +1,17 @@
+customRules:
+  dvwa-rules.yaml: |-
+    - rule: DVWA reconnaissance by web user
+      desc: Detect reconnaissance commands executed by the DVWA web user
+      condition: >
+        spawned_process and container
+        and k8s.ns.name = "lab-dev"
+        and container.name = "dvwa"
+        and user.uid = 33
+        and proc.name in (id, whoami, hostname, uname)
+      output: >
+        Reconnaissance command in DVWA
+        (user=%user.name command=%proc.cmdline parent=%proc.pname
+        namespace=%k8s.ns.name pod=%k8s.pod.name
+        container_id=%container.id)
+      priority: WARNING
+      tags: [container, dvwa, reconnaissance]

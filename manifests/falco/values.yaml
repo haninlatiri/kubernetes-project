@@ -1,0 +1,19 @@
+driver:
+  kind: modern_ebpf
+  loader:
+    enabled: false
+
+collectors:
+  kubernetes:
+    enabled: true
+
+falco:
+  json_output: true
+  stdout_output:
+    enabled: true
+
+falcosidekick:
+  enabled: true
+  replicaCount: 1
+  webui:
+    enabled: false

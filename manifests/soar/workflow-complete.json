@@ -1,0 +1,1232 @@
+[
+  {
+    "id": "ExsGEJYQ25KFZ78y",
+    "name": "Kubernetes - Reponse aux incidents",
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "falco-alerts",
+          "authentication": "headerAuth",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          3968,
+          -48
+        ],
+        "id": "f8739c87-4bd4-4bea-9a35-ba823a55c556",
+        "name": "Recevoir alerte Falco",
+        "webhookId": "1cd2fd93-ad8c-4816-92f5-d6e3a0ec536c",
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "const alert = $json.body;\n\nfunction reject(reason) {\n  return {\n    json: {\n      accepted: false,\n      reason,\n      receivedAt: new Date().toISOString(),\n    },\n  };\n}\n\nif (!alert || typeof alert !== 'object' || Array.isArray(alert)) {\n  return reject('Corps JSON invalide');\n}\n\nconst allowedRules = [\n  'Terminal shell in container',\n  'DVWA reconnaissance by web user',\n];\n\nif (alert.source !== 'syscall') {\n  return reject('Source non autorisee');\n}\n\nif (!allowedRules.includes(alert.rule)) {\n  return reject('Regle hors perimetre');\n}\n\nconst fields = alert.output_fields;\n\nif (!fields || typeof fields !== 'object' || Array.isArray(fields)) {\n  return reject('Champs Falco absents ou invalides');\n}\n\nconst namespace = fields['k8s.ns.name'];\nconst pod = fields['k8s.pod.name'];\nconst container = fields['container.name'];\n\nif (namespace !== 'lab-dev' || container !== 'dvwa') {\n  return reject('Application ou namespace hors perimetre');\n}\n\nif (\n  typeof pod !== 'string' ||\n  pod.length > 253 ||\n  !/^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$/.test(pod)\n) {\n  return reject('Nom de pod invalide');\n}\n\nif (typeof alert.time !== 'string' || !Number.isFinite(Date.parse(alert.time))) {\n  return reject('Horodatage absent ou invalide');\n}\n\nreturn {\n  json: {\n    accepted: true,\n    namespace,\n    pod,\n    container,\n    containerId: fields['container.id'] ?? null,\n    rule: alert.rule,\n    eventTime: alert.time,\n    receivedAt: new Date().toISOString(),\n    rawAlert: alert,\n  },\n};"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4112,
+          -32
+        ],
+        "id": "6e86d2d4-360b-4b43-889f-0e7c5c901a61",
+        "name": "Valider alerte"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 4
+            },
+            "conditions": [
+              {
+                "id": "dbc93053-785a-46b8-8c16-55bfd4e85f33",
+                "leftValue": "={{ $json.accepted }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.4,
+        "position": [
+          4336,
+          -48
+        ],
+        "id": "34f29856-4be3-4f52-8234-69a4eded2386",
+        "name": "Alerte acceptee ?"
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "return {json:{status:'ignored', reason:$json.reason || 'Evenement hors perimetre ou doublon', duplicate:$json.duplicate === true, recordedAt:new Date().toISOString()}};"
+        },
+        "id": "4a1902d0-c4a1-4c38-86c3-53602ab100a8",
+        "name": "Evenement ignore",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          4592,
+          176
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/context",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "579fc867-66b3-4fad-a2f3-2a525be4dc22",
+        "name": "Lire pod Kubernetes",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          4640,
+          -128
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "6a486b53-8cc6-407c-9443-95230901d6b7",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "f23db78e-5006-499a-a036-2314d79d144c",
+        "name": "Identite et UID verifies ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          4816,
+          -128
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/fail",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify({incidentId: $('Lire pod Kubernetes').first().json.incidentId, reason: $json.reason || $json.error?.message || $json.error || 'Operation echouee'}) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "c133e56b-0a22-4a52-90a8-c9447f0f8803",
+        "name": "Enregistrer echec - conserver preuves",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          8400,
+          560
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "errorMessage": "={{ 'Reponse interrompue. Incident: ' + ($json.incidentId || 'inconnu') + ' - ' + ($json.error || $json.reason || 'Consulter les preuves') }}"
+        },
+        "id": "e0ad539d-68d4-4566-895e-6536b3cbe80c",
+        "name": "Intervention requise",
+        "type": "n8n-nodes-base.stopAndError",
+        "typeVersion": 1,
+        "position": [
+          8640,
+          544
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/policy",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "0a8c200f-69ad-436f-9674-dd13b2b2e448",
+        "name": "Politique dev ou prod",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          5088,
+          -112
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "9703fc0a-4c28-4e92-9c38-65c8e5491a5f",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "9e505c4f-2e39-4dbc-a154-598b0705bbd4",
+        "name": "Politique valide ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          5424,
+          64
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "ee2d36eb-c5e0-4748-b246-a5221adffdf9",
+                "leftValue": "={{ $json.needsApproval === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "33079776-c644-4cfc-beb9-e369038cd2f4",
+        "name": "Approbation production requise ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          5616,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "amount": 30
+        },
+        "id": "aac4326f-e6ab-4992-81df-6866c902b389",
+        "name": "Attendre approbation humaine",
+        "type": "n8n-nodes-base.wait",
+        "typeVersion": 1.1,
+        "position": [
+          6672,
+          -576
+        ],
+        "webhookId": "1056c223-ac12-4085-af14-495e31002168"
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/approval-status",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "b297d45c-147f-42a8-a314-05c195a1e256",
+        "name": "Consulter decision humaine",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          6864,
+          -576
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "2ed6100e-4176-4e91-9d89-62838232a606",
+                "leftValue": "={{ $json.ok === true && $json.approved === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "a4c8944d-8653-42ab-8e9f-5bc758d47476",
+        "name": "Approbation accordee ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          7216,
+          -560
+        ]
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "f0d7af81-63cf-4a71-b30b-b46cb1dcfdb2",
+                "leftValue": "={{ $json.ok === true && $json.waitAllowed === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "4d7cc762-dec7-4afc-9b1a-f4f5ae783c2f",
+        "name": "Approbation encore en attente ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          7600,
+          -560
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/isolate",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "e27d303a-b07a-48fb-9081-d82f3a7783ad",
+        "name": "Isoler pod par label",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          6272,
+          32
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "a4d365f8-634e-495c-a40d-3ccf359aab25",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "15882c00-710a-4daf-b13c-deaef22cd418",
+        "name": "Isoler pod par label - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          6528,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/verify-isolation",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "4e4637d6-c392-4902-81ab-dedb850a65ab",
+        "name": "Verifier quarantaine",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          6800,
+          16
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "4d3e4617-bdec-4a06-8dbf-20d2dd4eeee9",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "ff13f2f6-9667-476f-acad-4f6837e7b2f2",
+        "name": "Verifier quarantaine - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          6976,
+          16
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/collect",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "edca7a7f-06ff-4d76-9dd0-db1eb9121b11",
+        "name": "Collecter preuves sur volume dedie",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          7280,
+          16
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "f3d8d36d-cda7-4cce-ae4f-36de0f3a667b",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "38ccef1b-8ef7-45e2-bf76-0afa47a9feb0",
+        "name": "Collecter preuves sur volume dedie - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          7536,
+          0
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/verify-evidence",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "1cce464b-ffe1-4deb-8b56-7930024abcee",
+        "name": "Verifier empreintes et archiver",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          7712,
+          16
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "847292d3-dcc4-4a29-8822-c9ee2ed949bd",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "fdf0c03b-cc3f-4a6b-aa7c-8c5c6c980206",
+        "name": "Verifier empreintes et archiver - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          8000,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/replace",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "eea45f1e-a6a2-412b-96e0-5147c76e1149",
+        "name": "Remplacer pod - precondition UID",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          8224,
+          48
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "bfa375fa-0d29-437e-9b8e-cbbf84ed961c",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "e59b0d14-c277-437e-b61d-635e4b47e30c",
+        "name": "Remplacer pod - precondition UID - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          8480,
+          48
+        ]
+      },
+      {
+        "parameters": {
+          "method": "POST",
+          "url": "http://response-api.soar.svc.cluster.local:8080/verify-service",
+          "authentication": "genericCredentialType",
+          "genericAuthType": "httpHeaderAuth",
+          "sendBody": true,
+          "specifyBody": "json",
+          "jsonBody": "={{ JSON.stringify($json) }}",
+          "options": {
+            "redirect": {
+              "redirect": {
+                "followRedirects": false
+              }
+            },
+            "timeout": 200000
+          }
+        },
+        "id": "0b510789-a4bd-44c8-831d-a80093a3814f",
+        "name": "Verifier nouveau pod et service",
+        "type": "n8n-nodes-base.httpRequest",
+        "typeVersion": 4.2,
+        "position": [
+          8672,
+          64
+        ],
+        "credentials": {
+          "httpHeaderAuth": {
+            "name": "SOAR Webhook Header"
+          }
+        },
+        "onError": "continueRegularOutput"
+      },
+      {
+        "parameters": {
+          "conditions": {
+            "options": {
+              "caseSensitive": true,
+              "leftValue": "",
+              "typeValidation": "strict",
+              "version": 2
+            },
+            "conditions": [
+              {
+                "id": "2752d79d-d55f-4e14-880d-bb05788758c8",
+                "leftValue": "={{ $json.ok === true }}",
+                "rightValue": "",
+                "operator": {
+                  "type": "boolean",
+                  "operation": "true",
+                  "singleValue": true
+                }
+              }
+            ],
+            "combinator": "and"
+          },
+          "options": {}
+        },
+        "id": "b51f79fd-96e1-4be0-8df7-f7edc6fe9d88",
+        "name": "Verifier nouveau pod et service - OK ?",
+        "type": "n8n-nodes-base.if",
+        "typeVersion": 2.2,
+        "position": [
+          8832,
+          48
+        ]
+      },
+      {
+        "parameters": {
+          "mode": "runOnceForEachItem",
+          "jsCode": "return {json:{...$json, result:'Incident traite : preuves preservees et service retabli', finishedAt:new Date().toISOString()}};"
+        },
+        "id": "967ba1a3-14be-4d9d-98ab-10d53f4f91fa",
+        "name": "Bilan incident termine",
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          9056,
+          32
+        ]
+      },
+      {
+        "parameters": {
+          "content": "## Reponse a execution Kubernetes\n\nPerimetre : lab-dev / Deployment dvwa.\n\nLe service interne response-api utilise le ServiceAccount soar-responder et relit son jeton projete automatiquement renouvele.\n\nLa suppression exige UID + preuves verifiees + archive intacte. Les doublons sont conserves dans SQLite.\n\nEn prod : attente humaine, delai maximal 30 min. Approbation via approval.py sur la VM ; la cle humaine est distincte du credential n8n.\n\nLimites : verification egress par politique, sans exec ; stockage persistant dans le cluster, a exporter hors VM. Le remplacement ne corrige pas la faille DVWA.",
+          "height": 500,
+          "width": 700
+        },
+        "id": "7a705aff-1b03-489f-9dca-20a32d6f54dd",
+        "name": "Guide de lecture",
+        "type": "n8n-nodes-base.stickyNote",
+        "typeVersion": 1,
+        "position": [
+          -80,
+          -1088
+        ]
+      },
+      {
+        "parameters": {},
+        "type": "n8n-nodes-base.stickyNote",
+        "position": [
+          4592,
+          416
+        ],
+        "typeVersion": 1,
+        "id": "0560ab4a-5012-4fb7-9014-3527936b9ed6",
+        "name": "Sticky Note"
+      }
+    ],
+    "connections": {
+      "Recevoir alerte Falco": {
+        "main": [
+          [
+            {
+              "node": "Valider alerte",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Valider alerte": {
+        "main": [
+          [
+            {
+              "node": "Alerte acceptee ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Alerte acceptee ?": {
+        "main": [
+          [
+            {
+              "node": "Lire pod Kubernetes",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Evenement ignore",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Lire pod Kubernetes": {
+        "main": [
+          [
+            {
+              "node": "Identite et UID verifies ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Identite et UID verifies ?": {
+        "main": [
+          [
+            {
+              "node": "Politique dev ou prod",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Evenement ignore",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Enregistrer echec - conserver preuves": {
+        "main": [
+          [
+            {
+              "node": "Intervention requise",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Politique dev ou prod": {
+        "main": [
+          [
+            {
+              "node": "Politique valide ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Politique valide ?": {
+        "main": [
+          [
+            {
+              "node": "Approbation production requise ?",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approbation production requise ?": {
+        "main": [
+          [
+            {
+              "node": "Attendre approbation humaine",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Isoler pod par label",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Attendre approbation humaine": {
+        "main": [
+          [
+            {
+              "node": "Consulter decision humaine",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Consulter decision humaine": {
+        "main": [
+          [
+            {
+              "node": "Approbation accordee ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approbation accordee ?": {
+        "main": [
+          [
+            {
+              "node": "Isoler pod par label",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Approbation encore en attente ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Approbation encore en attente ?": {
+        "main": [
+          [
+            {
+              "node": "Attendre approbation humaine",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Isoler pod par label": {
+        "main": [
+          [
+            {
+              "node": "Isoler pod par label - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Isoler pod par label - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Verifier quarantaine",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier quarantaine": {
+        "main": [
+          [
+            {
+              "node": "Verifier quarantaine - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier quarantaine - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Collecter preuves sur volume dedie",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collecter preuves sur volume dedie": {
+        "main": [
+          [
+            {
+              "node": "Collecter preuves sur volume dedie - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Collecter preuves sur volume dedie - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Verifier empreintes et archiver",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier empreintes et archiver": {
+        "main": [
+          [
+            {
+              "node": "Verifier empreintes et archiver - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier empreintes et archiver - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Remplacer pod - precondition UID",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Remplacer pod - precondition UID": {
+        "main": [
+          [
+            {
+              "node": "Remplacer pod - precondition UID - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Remplacer pod - precondition UID - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Verifier nouveau pod et service",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier nouveau pod et service": {
+        "main": [
+          [
+            {
+              "node": "Verifier nouveau pod et service - OK ?",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Verifier nouveau pod et service - OK ?": {
+        "main": [
+          [
+            {
+              "node": "Bilan incident termine",
+              "type": "main",
+              "index": 0
+            }
+          ],
+          [
+            {
+              "node": "Enregistrer echec - conserver preuves",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate",
+      "executionTimeout": 3600
+    },
+    "active": false,
+    "pinData": {},
+    "staticData": null
+  }
+]

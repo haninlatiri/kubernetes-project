@@ -1,0 +1,35 @@
+# Credentials and private runtime state
+.publish-private/
+.response-private/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*kubeconfig*
+.aws/
+.ssh/
+**/credentials*.json
+**/secrets.local.*
+
+# Evidence may contain credentials or application data
+evidence/
+archives/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+*.log
+*.tar.gz
+*.zip
+
+# Local authoring and diagnostic outputs
+deliverables/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
+Thumbs.db

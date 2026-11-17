@@ -1,0 +1,11 @@
+falcosidekick:
+  config:
+    webhook:
+      address: "http://n8n.soar.svc.cluster.local:5678/webhook/falco-alerts"
+      method: POST
+    extraEnv:
+      - name: WEBHOOK_CUSTOMHEADERS
+        valueFrom:
+          secretKeyRef:
+            name: n8n-webhook-auth
+            key: webhook-headers
